@@ -1,0 +1,318 @@
+diff --git a/app/components/animated-background.tsx b/app/components/animated-background.tsx
+new file mode 100644
+index 0000000..1cf015c
+--- /dev/null
++++ b/app/components/animated-background.tsx
+@@ -0,0 +1,154 @@
++'use client'
++
++import { useEffect, useRef } from 'react'
++
++// Site-wide animated backdrop with three layers:
++//   1. Slow-drifting glowing colour blobs
++//   2. A faint grid that lights up around the cursor
++//   3. Floating particles that link up and drift away from the pointer
++// All colours read the live --primary token, so the backdrop follows ColorCycler.
++// Fixed behind everything, pointer-events:none, and static for reduced motion.
++export default function AnimatedBackground() {
++  const rootRef = useRef<HTMLDivElement>(null)
++  const canvasRef = useRef<HTMLCanvasElement>(null)
++
++  useEffect(() => {
++    const root = rootRef.current
++    const canvas = canvasRef.current
++    if (!root || !canvas) return
++    const ctx = canvas.getContext('2d')
++    if (!ctx) return
++
++    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
++    const coarse = window.matchMedia('(pointer: coarse)').matches
++    const dpr = Math.min(window.devicePixelRatio || 1, 2)
++
++    let w = 0
++    let h = 0
++    const mouse = { x: -9999, y: -9999 }
++
++    type P = { x: number; y: number; vx: number; vy: number; r: number }
++    let particles: P[] = []
++
++    const resize = () => {
++      w = window.innerWidth
++      h = window.innerHeight
++      canvas.width = w * dpr
++      canvas.height = h * dpr
++      canvas.style.width = `${w}px`
++      canvas.style.height = `${h}px`
++      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
++      const count = Math.round(Math.min(90, (w * h) / (coarse ? 26000 : 16000)))
++      particles = Array.from({ length: count }, () => ({
++        x: Math.random() * w,
++        y: Math.random() * h,
++        vx: (Math.random() - 0.5) * 0.35,
++        vy: (Math.random() - 0.5) * 0.35,
++        r: Math.random() * 1.6 + 0.6,
++      }))
++    }
++
++    // Read the current accent colour (an HSL triple like "43 76% 46%").
++    let accent = '43 76% 46%'
++    const readAccent = () => {
++      const v = getComputedStyle(document.documentElement).getPropertyValue('--primary').trim()
++      if (v) accent = v
++    }
++    const color = (a: number) => `hsl(${accent} / ${a})`
++
++    const LINK = 130
++    const REPEL = 120
++
++    const draw = () => {
++      ctx.clearRect(0, 0, w, h)
++      for (const p of particles) {
++        if (!reduceMotion) {
++          const dx = p.x - mouse.x
++          const dy = p.y - mouse.y
++          const d = Math.hypot(dx, dy)
++          if (d < REPEL && d > 0) {
++            const f = (1 - d / REPEL) * 1.2
++            p.x += (dx / d) * f
++            p.y += (dy / d) * f
++          }
++          p.x += p.vx
++          p.y += p.vy
++          if (p.x < 0) p.x = w
++          if (p.x > w) p.x = 0
++          if (p.y < 0) p.y = h
++          if (p.y > h) p.y = 0
++        }
++        ctx.beginPath()
++        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2)
++        ctx.fillStyle = color(0.7)
++        ctx.fill()
++      }
++      for (let i = 0; i < particles.length; i++) {
++        for (let j = i + 1; j < particles.length; j++) {
++          const a = particles[i]
++          const b = particles[j]
++          const d = Math.hypot(a.x - b.x, a.y - b.y)
++          if (d < LINK) {
++            ctx.strokeStyle = color((1 - d / LINK) * 0.25)
++            ctx.lineWidth = 1
++            ctx.beginPath()
++            ctx.moveTo(a.x, a.y)
++            ctx.lineTo(b.x, b.y)
++            ctx.stroke()
++          }
++        }
++      }
++    }
++
++    let raf = 0
++    let frame = 0
++    const loop = () => {
++      if (frame++ % 30 === 0) readAccent()
++      draw()
++      raf = requestAnimationFrame(loop)
++    }
++
++    const onMove = (e: PointerEvent) => {
++      mouse.x = e.clientX
++      mouse.y = e.clientY
++      root.style.setProperty('--mx', `${e.clientX}px`)
++      root.style.setProperty('--my', `${e.clientY}px`)
++    }
++    const onLeave = () => {
++      mouse.x = -9999
++      mouse.y = -9999
++    }
++    const onVisibility = () => {
++      cancelAnimationFrame(raf)
++      if (!document.hidden && !reduceMotion) raf = requestAnimationFrame(loop)
++    }
++
++    readAccent()
++    resize()
++    if (reduceMotion) draw()
++    else raf = requestAnimationFrame(loop)
++
++    window.addEventListener('resize', resize)
++    window.addEventListener('pointermove', onMove)
++    document.addEventListener('pointerleave', onLeave)
++    document.addEventListener('visibilitychange', onVisibility)
++    return () => {
++      cancelAnimationFrame(raf)
++      window.removeEventListener('resize', resize)
++      window.removeEventListener('pointermove', onMove)
++      document.removeEventListener('pointerleave', onLeave)
++      document.removeEventListener('visibilitychange', onVisibility)
++    }
++  }, [])
++
++  return (
++    <div ref={rootRef} aria-hidden="true" className="awb-root">
++      <div className="awb-blob awb-blob-1" />
++      <div className="awb-blob awb-blob-2" />
++      <div className="awb-blob awb-blob-3" />
++      <div className="awb-grid" />
++      <div className="awb-grid awb-grid-glow" />
++      <canvas ref={canvasRef} className="awb-canvas" />
++    </div>
++  )
++}
+diff --git a/app/components/travel-marquee.tsx b/app/components/travel-marquee.tsx
+new file mode 100644
+index 0000000..880fdc7
+--- /dev/null
++++ b/app/components/travel-marquee.tsx
+@@ -0,0 +1,42 @@
++import {
++  Plane, MapPin, Camera, Compass, Mountain, Globe,
++  Ship, Landmark, Tent, Map, Sun, Luggage,
++} from 'lucide-react'
++
++// Endless scrolling strip of travel icons and destinations.
++// The list is rendered twice so the loop is seamless.
++const items = [
++  { Icon: Plane, label: 'Dhaka' },
++  { Icon: Landmark, label: 'Rome' },
++  { Icon: Camera, label: 'Stories' },
++  { Icon: Mountain, label: 'Adventure' },
++  { Icon: Ship, label: 'Coasts' },
++  { Icon: Compass, label: 'Explore' },
++  { Icon: Globe, label: 'Cultures' },
++  { Icon: Tent, label: 'Outdoors' },
++  { Icon: Map, label: 'Journeys' },
++  { Icon: Sun, label: 'Summer' },
++  { Icon: Luggage, label: 'On the road' },
++  { Icon: MapPin, label: 'Next stop' },
++]
++
++export default function TravelMarquee() {
++  const row = (hidden: boolean) => (
++    <ul className="awb-marquee-row" aria-hidden={hidden || undefined}>
++      {items.map(({ Icon, label }) => (
++        <li key={label} className="flex items-center gap-2 px-6 text-sm text-muted-foreground whitespace-nowrap">
++          <Icon className="h-4 w-4 text-primary" aria-hidden="true" />
++          <span className="font-mono uppercase tracking-widest">{label}</span>
++        </li>
++      ))}
++    </ul>
++  )
++  return (
++    <div className="awb-marquee border-y border-border/50 py-4" role="presentation">
++      <div className="awb-marquee-track">
++        {row(false)}
++        {row(true)}
++      </div>
++    </div>
++  )
++}
+diff --git a/app/globals.css b/app/globals.css
+index 7c2cf8a..c4fe3df 100644
+--- a/app/globals.css
++++ b/app/globals.css
+@@ -116,3 +116,65 @@ html {
+ @media (prefers-reduced-motion: reduce) {
+   .marquee-track { animation: none; }
+ }
++
++/* ---------- Animated background (animated-background.tsx) ---------- */
++.awb-root {
++  position: fixed;
++  inset: 0;
++  z-index: -1;
++  overflow: hidden;
++  pointer-events: none;
++  --mx: -9999px;
++  --my: -9999px;
++}
++.awb-blob {
++  position: absolute;
++  width: 45vmax;
++  height: 45vmax;
++  border-radius: 9999px;
++  background: hsl(var(--primary) / 0.18);
++  filter: blur(90px);
++  transition: background 2s ease;
++  will-change: transform;
++}
++.awb-blob-1 { top: -15vmax; left: -10vmax; animation: awb-drift-1 26s ease-in-out infinite alternate; }
++.awb-blob-2 { bottom: -20vmax; right: -12vmax; background: hsl(var(--primary) / 0.12); animation: awb-drift-2 32s ease-in-out infinite alternate; }
++.awb-blob-3 { top: 35%; left: 40%; width: 30vmax; height: 30vmax; background: hsl(212 92% 56% / 0.08); animation: awb-drift-3 38s ease-in-out infinite alternate; }
++@keyframes awb-drift-1 { to { transform: translate(18vw, 22vh) scale(1.15); } }
++@keyframes awb-drift-2 { to { transform: translate(-20vw, -18vh) scale(0.9); } }
++@keyframes awb-drift-3 { to { transform: translate(-25vw, 15vh) scale(1.25); } }
++
++.awb-grid {
++  position: absolute;
++  inset: 0;
++  background-image:
++    linear-gradient(hsl(var(--foreground) / 0.04) 1px, transparent 1px),
++    linear-gradient(90deg, hsl(var(--foreground) / 0.04) 1px, transparent 1px);
++  background-size: 56px 56px;
++  mask-image: radial-gradient(ellipse at center, #000 40%, transparent 85%);
++}
++.awb-grid-glow {
++  background-image:
++    linear-gradient(hsl(var(--primary) / 0.45) 1px, transparent 1px),
++    linear-gradient(90deg, hsl(var(--primary) / 0.45) 1px, transparent 1px);
++  mask-image: radial-gradient(220px circle at var(--mx) var(--my), #000, transparent 70%);
++}
++.awb-canvas { position: absolute; inset: 0; }
++
++/* ---------- Travel marquee (travel-marquee.tsx) ---------- */
++.awb-marquee {
++  overflow: hidden;
++  mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
++}
++.awb-marquee-track {
++  display: flex;
++  width: max-content;
++  animation: awb-scroll 40s linear infinite;
++}
++.awb-marquee:hover .awb-marquee-track { animation-play-state: paused; }
++.awb-marquee-row { display: flex; }
++@keyframes awb-scroll { to { transform: translateX(-50%); } }
++
++@media (prefers-reduced-motion: reduce) {
++  .awb-blob, .awb-marquee-track { animation: none; }
++}
+diff --git a/app/layout.tsx b/app/layout.tsx
+index 33a4b46..ef81bf6 100644
+--- a/app/layout.tsx
++++ b/app/layout.tsx
+@@ -6,6 +6,7 @@ import { ChunkLoadErrorHandler } from '@/components/chunk-load-error-handler'
+ import { FALLBACK_SITE_URL } from '@/lib/site'
+ import ColorCycler from './components/color-cycler'
+ import CursorRipple from './components/cursor-ripple'
++import AnimatedBackground from './components/animated-background'
+ 
+ export const dynamic = 'force-dynamic'
+ 
+@@ -145,6 +146,7 @@ export default function RootLayout({
+       </head>
+       <body className={`${dmSans.variable} ${jakartaSans.variable} ${jetbrainsMono.variable} font-sans`}>
+         <ColorCycler />
++        <AnimatedBackground />
+         <CursorRipple />
+         {children}
+         <Toaster />
+diff --git a/app/page.tsx b/app/page.tsx
+index 9755215..d9f08b9 100644
+--- a/app/page.tsx
++++ b/app/page.tsx
+@@ -9,6 +9,7 @@ import Gallery from './components/gallery'
+ import TravelJournal from './components/travel-journal'
+ import Contact from './components/contact'
+ import Footer from './components/footer'
++import TravelMarquee from './components/travel-marquee'
+ import { getAllContent } from '@/lib/content/get-content'
+ 
+ export const dynamic = 'force-dynamic'
+@@ -19,6 +20,7 @@ export default async function Home() {
+     <main className="min-h-screen">
+       <Navbar />
+       <Hero content={content.hero} />
++      <TravelMarquee />
+       <About content={content.about} />
+       <Journey content={content.journey} />
+       <Education content={content.education} />
