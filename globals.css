@@ -1,0 +1,180 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 230 60% 8%;
+    --foreground: 45 30% 95%;
+
+    --card: 230 50% 12%;
+    --card-foreground: 45 30% 95%;
+
+    --popover: 230 50% 12%;
+    --popover-foreground: 45 30% 95%;
+
+    --primary: 43 76% 46%;
+    --primary-foreground: 230 60% 8%;
+
+    --secondary: 230 40% 18%;
+    --secondary-foreground: 45 30% 95%;
+
+    --muted: 230 30% 15%;
+    --muted-foreground: 230 15% 60%;
+
+    --accent: 43 76% 46%;
+    --accent-foreground: 230 60% 8%;
+
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 0 0% 10%;
+
+    --border: 230 30% 20%;
+    --input: 230 30% 20%;
+    --ring: 43 76% 46%;
+
+    --radius: 0.625rem;
+    --radius-sm: calc(0.625rem - 4px);
+    --radius-lg: calc(0.625rem + 4px);
+    --radius-full: 9999px;
+
+    --spacing-xs: 4px;
+    --spacing-sm: 8px;
+    --spacing-md: 16px;
+    --spacing-lg: 24px;
+    --spacing-xl: 32px;
+    --spacing-2xl: 48px;
+    --spacing-3xl: 64px;
+
+    --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.15), 0 1px 3px 0 rgb(0 0 0 / 0.2);
+    --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.2), 0 2px 4px -2px rgb(0 0 0 / 0.15);
+    --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.25), 0 4px 6px -4px rgb(0 0 0 / 0.15);
+
+    --duration-fast: 150ms;
+    --duration-normal: 250ms;
+    --duration-slow: 350ms;
+
+    --chart-1: 43 76% 46%;
+    --chart-2: 173 58% 39%;
+    --chart-3: 12 76% 61%;
+    --chart-4: 197 37% 24%;
+    --chart-5: 262 83% 58%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+/* Smoothly fade accent-driven colors as the palette auto-cycles every 10s.
+   A long, gentle fade makes the transition feel seamless. Elements that declare
+   their own transition utilities (transition-colors / transition-all) keep their
+   own snappy timing for hover/focus; this only fills in elements without one. */
+* {
+  transition-property: color, background-color, border-color, fill, stroke;
+  transition-duration: 2500ms;
+  transition-timing-function: ease-in-out;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: hsl(230, 60%, 8%);
+}
+
+::-webkit-scrollbar-thumb {
+  background: hsl(var(--primary));
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--primary));
+  filter: brightness(1.15);
+}
+/* Brands & partners auto-scrolling marquee (left -> right, seamless) */
+@keyframes marquee-ltr {
+  from { transform: translateX(-50%); }
+  to { transform: translateX(0); }
+}
+.marquee-track {
+  animation: marquee-ltr 35s linear infinite;
+  will-change: transform;
+}
+.marquee:hover .marquee-track {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .marquee-track { animation: none; }
+}
+
+/* ---------- Animated background (animated-background.tsx) ---------- */
+.awb-root {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  --mx: -9999px;
+  --my: -9999px;
+}
+.awb-blob {
+  position: absolute;
+  width: 45vmax;
+  height: 45vmax;
+  border-radius: 9999px;
+  background: hsl(var(--primary) / 0.18);
+  filter: blur(90px);
+  transition: background 2s ease;
+  will-change: transform;
+}
+.awb-blob-1 { top: -15vmax; left: -10vmax; animation: awb-drift-1 26s ease-in-out infinite alternate; }
+.awb-blob-2 { bottom: -20vmax; right: -12vmax; background: hsl(var(--primary) / 0.12); animation: awb-drift-2 32s ease-in-out infinite alternate; }
+.awb-blob-3 { top: 35%; left: 40%; width: 30vmax; height: 30vmax; background: hsl(212 92% 56% / 0.08); animation: awb-drift-3 38s ease-in-out infinite alternate; }
+@keyframes awb-drift-1 { to { transform: translate(18vw, 22vh) scale(1.15); } }
+@keyframes awb-drift-2 { to { transform: translate(-20vw, -18vh) scale(0.9); } }
+@keyframes awb-drift-3 { to { transform: translate(-25vw, 15vh) scale(1.25); } }
+
+.awb-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(hsl(var(--foreground) / 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, hsl(var(--foreground) / 0.04) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(ellipse at center, #000 40%, transparent 85%);
+}
+.awb-grid-glow {
+  background-image:
+    linear-gradient(hsl(var(--primary) / 0.45) 1px, transparent 1px),
+    linear-gradient(90deg, hsl(var(--primary) / 0.45) 1px, transparent 1px);
+  mask-image: radial-gradient(220px circle at var(--mx) var(--my), #000, transparent 70%);
+}
+.awb-canvas { position: absolute; inset: 0; }
+
+/* ---------- Travel marquee (travel-marquee.tsx) ---------- */
+.awb-marquee {
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+}
+.awb-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: awb-scroll 40s linear infinite;
+}
+.awb-marquee:hover .awb-marquee-track { animation-play-state: paused; }
+.awb-marquee-row { display: flex; }
+@keyframes awb-scroll { to { transform: translateX(-50%); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .awb-blob, .awb-marquee-track { animation: none; }
+}
